@@ -75,8 +75,16 @@ public class ControleJogador : MonoBehaviour
             passosAudioSource.spatialBlend = 0f;
         }
 
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        if (InputMobileBridge.ModoMobileAtivo)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+        else
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
     }
 
     private void Start()
@@ -118,8 +126,9 @@ public class ControleJogador : MonoBehaviour
 
     private void ProcessarMovimento()
     {
-        float horizontal = Input.GetAxisRaw("Horizontal");
-        float vertical = Input.GetAxisRaw("Vertical");
+        Vector2 movimentoMobile = InputMobileBridge.Movimento;
+        float horizontal = Input.GetAxisRaw("Horizontal") + movimentoMobile.x;
+        float vertical = Input.GetAxisRaw("Vertical") + movimentoMobile.y;
 
         Vector2 inputDirecional = new Vector2(horizontal, vertical);
 
@@ -176,7 +185,8 @@ public class ControleJogador : MonoBehaviour
         }
 
         // Pulo
-        if (Input.GetButtonDown("Jump") && estaNoChao)
+        bool puloMobile = InputMobileBridge.ConsumirPulo();
+        if ((Input.GetButtonDown("Jump") || puloMobile) && estaNoChao)
         {
             velocidadeY = Mathf.Sqrt(alturaPulo * -2f * gravidade);
 
@@ -191,7 +201,7 @@ public class ControleJogador : MonoBehaviour
         bool temMovimento = inputDirecional.sqrMagnitude > 0.01f;
 
         bool correndo =
-            Input.GetKey(KeyCode.LeftShift) &&
+            (Input.GetKey(KeyCode.LeftShift) || InputMobileBridge.Correndo) &&
             temMovimento &&
             inputDirecional.y > 0.1f;
 

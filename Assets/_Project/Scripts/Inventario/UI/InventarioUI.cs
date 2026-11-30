@@ -26,6 +26,8 @@ public class InventarioUI : MonoBehaviour
     private float escalaTempoAnterior = 1f;
     private bool inscritoInventario;
 
+    public static event System.Action<bool> AoAlterarVisibilidade;
+
     public bool EstaAberto => painel != null && painel.activeSelf;
 
     private void Awake()
@@ -48,8 +50,10 @@ public class InventarioUI : MonoBehaviour
 
     private void OnEnable()
     {
-            if (inventario == null)
-                inventario = FindFirstObjectByType<Inventario>();
+        InputMobileBridge.AoSolicitarInventario += AlternarInventario;
+
+        if (inventario == null)
+            inventario = FindFirstObjectByType<Inventario>();
 
         if (inventario != null && !inscritoInventario)
         {
@@ -60,11 +64,13 @@ public class InventarioUI : MonoBehaviour
 
     private void OnDisable()
     {
-            if (inventario != null && inscritoInventario)
-            {
-                inventario.AoMudar -= Atualizar;
-                inscritoInventario = false;
-            }
+        InputMobileBridge.AoSolicitarInventario -= AlternarInventario;
+
+        if (inventario != null && inscritoInventario)
+        {
+            inventario.AoMudar -= Atualizar;
+            inscritoInventario = false;
+        }
 
         if (EstaAberto)
         {
@@ -79,6 +85,8 @@ public class InventarioUI : MonoBehaviour
 
                 if (pausarJogo)
                     Time.timeScale = escalaTempoAnterior;
+
+                AoAlterarVisibilidade?.Invoke(false);
             }
         }
     }
@@ -153,6 +161,12 @@ public class InventarioUI : MonoBehaviour
             textoDescricao.text = temItem ? slot.Item.Descricao : string.Empty;
     }
 
+    private void AlternarInventario()
+    {
+        if (EstaAberto) Fechar();
+        else Abrir();
+    }
+
     public void Abrir()
     {
         GarantirComponentesBloqueados();
@@ -176,6 +190,7 @@ public class InventarioUI : MonoBehaviour
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        AoAlterarVisibilidade?.Invoke(true);
     }
 
     public void Fechar()
@@ -193,7 +208,17 @@ public class InventarioUI : MonoBehaviour
         if (pausarJogo)
             Time.timeScale = escalaTempoAnterior;
 
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        if (InputMobileBridge.ModoMobileAtivo)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+        else
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
+        AoAlterarVisibilidade?.Invoke(false);
     }
 }

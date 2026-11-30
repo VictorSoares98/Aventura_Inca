@@ -113,6 +113,16 @@ public class ItemColetavel : MonoBehaviour
             Coletar(inventarioProximo);
     }
 
+    /// <summary>Triggers key-based pickup when invoked by the mobile UI button.</summary>
+    public bool TentarColetarPorBotao()
+    {
+        if (coletado || inventarioProximo == null)
+            return false;
+
+        Coletar(inventarioProximo);
+        return true;
+    }
+
     private void Animar()
     {
         transform.Rotate(Vector3.up, velocidadeGiro * Time.deltaTime, Space.World);

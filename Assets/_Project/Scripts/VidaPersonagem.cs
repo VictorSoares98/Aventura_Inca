@@ -30,11 +30,27 @@ public class VidaPersonagem : MonoBehaviour
     public static event System.Action AoJogadorMorrer;
     public static event System.Action AoJogadorRenascer;
 
+    private void OnEnable()
+    {
+        InputMobileBridge.AoSolicitarRenascer += TentarRenascerExterno;
+    }
+
+    private void OnDisable()
+    {
+        InputMobileBridge.AoSolicitarRenascer -= TentarRenascerExterno;
+    }
+
     private void Start()
     {
         vidaAtual = vidaMaxima;
 
         AtualizarHUD();
+    }
+
+    private void TentarRenascerExterno()
+    {
+        if (estaMorto)
+            Renascer();
     }
 
     private void Update()
@@ -112,6 +128,7 @@ public class VidaPersonagem : MonoBehaviour
     private void Morrer()
     {
         estaMorto = true;
+        InputMobileBridge.ResetarEstado();
         TocarSom(somMorte);
 
         Debug.LogWarning("[VidaPersonagem] O personagem morreu! Pressione [R] para renascer com vida cheia.");
