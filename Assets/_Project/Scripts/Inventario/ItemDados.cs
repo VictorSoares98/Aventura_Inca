@@ -31,6 +31,7 @@ public class ItemDados : ScriptableObject
     public Sprite Icone => icone;
     public TipoItem Tipo => tipo;
     public bool Empilhavel => empilhavel;
+    public float ValorCura => valorCura;
 
     // Non-stackable items always occupy one slot per unit
     public int LimitePilhaEfetivo => empilhavel ? limitePilha : 1;
@@ -43,7 +44,11 @@ public class ItemDados : ScriptableObject
         if (tipo != TipoItem.Consumivel)
             return false;
 
-        if (usuario == null || !usuario.TryGetComponent(out VidaPersonagem vida))
+        VidaPersonagem vida = usuario != null
+            ? (usuario.GetComponent<VidaPersonagem>() ?? usuario.GetComponentInParent<VidaPersonagem>())
+            : null;
+
+        if (vida == null)
         {
             Debug.LogWarning($"[ItemDados] '{NomeExibicao}' requires a VidaPersonagem on the user to be consumed.");
             return false;

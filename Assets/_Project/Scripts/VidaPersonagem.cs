@@ -1,7 +1,7 @@
 
 using UnityEngine;
 using UnityEngine.UI;
-
+using TMPro;
 
 public class VidaPersonagem : MonoBehaviour
 {
@@ -11,21 +11,54 @@ public class VidaPersonagem : MonoBehaviour
 
     [Header("HUD")]
     [SerializeField] private Image barraVida;
-   
+    [SerializeField] private TextMeshProUGUI textoVida;
+
+    [Header("Áudio")]
+    [SerializeField] private AudioClip somDano;
+    [SerializeField] private AudioClip somCura;
+    [SerializeField] private AudioClip somMorte;
+    [SerializeField, Range(0f, 1f)] private float volumeAudio = 0.85f;
 
     private bool estaMorto;
 
     public bool EstaMorto => estaMorto;
     public bool EstaComVidaCheia => vidaAtual >= vidaMaxima;
+    public float VidaAtual => vidaAtual;
+    public float VidaMaxima => vidaMaxima;
 
+    public static event System.Action<float, float> AoVidaMudar;
     public static event System.Action AoJogadorMorrer;
     public static event System.Action AoJogadorRenascer;
+
+    private void OnEnable()
+    {
+        InputMobileBridge.AoSolicitarRenascer += TentarRenascerExterno;
+    }
+
+    private void OnDisable()
+    {
+        InputMobileBridge.AoSolicitarRenascer -= TentarRenascerExterno;
+    }
 
     private void Start()
     {
         vidaAtual = vidaMaxima;
 
         AtualizarHUD();
+    }
+
+    private void TentarRenascerExterno()
+    {
+        if (estaMorto)
+            Renascer();
+    }
+
+    private void Update()
+    {
+        if (estaMorto && Input.GetKeyDown(KeyCode.R))
+        {
+            Renascer();
+        }
     }
 
     public void ReceberDano(float quantidade)
@@ -47,6 +80,10 @@ public class VidaPersonagem : MonoBehaviour
         {
             Morrer();
         }
+        else
+        {
+            TocarSom(somDano);
+        }
     }
 
     public void RecuperarVida(float quantidade)
@@ -61,19 +98,38 @@ public class VidaPersonagem : MonoBehaviour
         );
 
         AtualizarHUD();
+        TocarSom(somCura);
+    }
+
+    private void TocarSom(AudioClip clip)
+    {
+        if (clip == null)
+            return;
+
+        Vector3 posAudio = Camera.main != null ? Camera.main.transform.position : transform.position;
+        AudioSource.PlayClipAtPoint(clip, posAudio, volumeAudio);
     }
 
     private void AtualizarHUD()
     {
         if (barraVida != null)
         {
-            barraVida.fillAmount = vidaAtual / vidaMaxima;
+            barraVida.fillAmount = vidaMaxima > 0f ? (vidaAtual / vidaMaxima) : 0f;
         }
+
+        if (textoVida != null)
+        {
+            textoVida.text = $"{Mathf.CeilToInt(vidaAtual)} / {Mathf.CeilToInt(vidaMaxima)} HP";
+        }
+
+        AoVidaMudar?.Invoke(vidaAtual, vidaMaxima);
     }
 
     private void Morrer()
     {
         estaMorto = true;
+        InputMobileBridge.ResetarEstado();
+        TocarSom(somMorte);
 
         Debug.LogWarning("[VidaPersonagem] O personagem morreu! Pressione [R] para renascer com vida cheia.");
 

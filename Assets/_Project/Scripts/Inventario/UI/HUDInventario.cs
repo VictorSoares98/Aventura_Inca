@@ -22,67 +22,116 @@ public class HUDInventario : MonoBehaviour
 
     private ItemColetavel coletavelEmFoco;
     private Coroutine rotinaNotificacao;
+    private bool inscritoInventario;
+    private bool inscritoObjetivo;
+    private bool inscritoEventosGlobais;
+    private bool jogadorMorto;
 
     private void OnEnable()
     {
-        if (inventario == null)
-        {
-            Debug.LogError("[HUDInventario] Inventario reference is missing.", this);
-            enabled = false;
-            return;
-        }
-
-        inventario.AoMudar += AtualizarContadores;
-        inventario.AoItemAdicionado += MostrarNotificacao;
-
-        if (objetivo != null)
-            objetivo.AoProgresso += AtualizarReliquias;
-
-        ItemColetavel.AoEntrarAlcance += MostrarAviso;
-        ItemColetavel.AoSairAlcance += EsconderAviso;
-
-        VidaPersonagem.AoJogadorMorrer += ExibirMorte;
-        VidaPersonagem.AoJogadorRenascer += EsconderMorte;
+        GarantirReferencias();
+        InscreverEventos();
     }
 
     private void OnDisable()
     {
-        if (inventario != null)
-        {
-            inventario.AoMudar -= AtualizarContadores;
-            inventario.AoItemAdicionado -= MostrarNotificacao;
-        }
-
-        if (objetivo != null)
-            objetivo.AoProgresso -= AtualizarReliquias;
-
-        ItemColetavel.AoEntrarAlcance -= MostrarAviso;
-        ItemColetavel.AoSairAlcance -= EsconderAviso;
-
-        VidaPersonagem.AoJogadorMorrer -= ExibirMorte;
-        VidaPersonagem.AoJogadorRenascer -= EsconderMorte;
+        DesinscreverEventos();
     }
 
     private void Start()
     {
+        GarantirReferencias();
+        InscreverEventos();
+
+        if (inventario == null)
+            Debug.LogError("[HUDInventario] Inventario reference is missing.", this);
+
         if (painelAviso != null) painelAviso.SetActive(false);
         if (textoNotificacao != null) textoNotificacao.text = string.Empty;
 
         AtualizarContadores();
     }
 
+    private void GarantirReferencias()
+    {
+        if (inventario == null)
+            inventario = FindFirstObjectByType<Inventario>();
+
+        if (objetivo == null)
+            objetivo = FindFirstObjectByType<ObjetivoReliquias>();
+    }
+
+    private void InscreverEventos()
+    {
+        if (inventario != null && !inscritoInventario)
+        {
+            inventario.AoMudar += AtualizarContadores;
+            inventario.AoItemAdicionado += MostrarNotificacao;
+            inscritoInventario = true;
+        }
+
+        if (objetivo != null && !inscritoObjetivo)
+        {
+            objetivo.AoProgresso += AtualizarReliquias;
+            inscritoObjetivo = true;
+        }
+
+        if (!inscritoEventosGlobais)
+        {
+            ItemColetavel.AoEntrarAlcance += MostrarAviso;
+            ItemColetavel.AoSairAlcance += EsconderAviso;
+            ItemColetavel.AoConsumirAoColetar += MostrarNotificacaoCura;
+            PortalProximaFase.AoExibirMensagemPortal += MostrarMensagemPortal;
+            PortalProximaFase.AoOcultarMensagemPortal += EsconderMensagemPortal;
+            VidaPersonagem.AoJogadorMorrer += ExibirMorte;
+            VidaPersonagem.AoJogadorRenascer += EsconderMorte;
+            inscritoEventosGlobais = true;
+        }
+    }
+
+    private void DesinscreverEventos()
+    {
+        if (inventario != null && inscritoInventario)
+        {
+            inventario.AoMudar -= AtualizarContadores;
+            inventario.AoItemAdicionado -= MostrarNotificacao;
+            inscritoInventario = false;
+        }
+
+        if (objetivo != null && inscritoObjetivo)
+        {
+            objetivo.AoProgresso -= AtualizarReliquias;
+            inscritoObjetivo = false;
+        }
+
+        if (inscritoEventosGlobais)
+        {
+            ItemColetavel.AoEntrarAlcance -= MostrarAviso;
+            ItemColetavel.AoSairAlcance -= EsconderAviso;
+            ItemColetavel.AoConsumirAoColetar -= MostrarNotificacaoCura;
+            PortalProximaFase.AoExibirMensagemPortal -= MostrarMensagemPortal;
+            PortalProximaFase.AoOcultarMensagemPortal -= EsconderMensagemPortal;
+            VidaPersonagem.AoJogadorMorrer -= ExibirMorte;
+            VidaPersonagem.AoJogadorRenascer -= EsconderMorte;
+            inscritoEventosGlobais = false;
+        }
+    }
+
     private void AtualizarContadores()
     {
-        if (textoMoedas != null && inventario != null)
-            textoMoedas.text = $"Moedas: {inventario.ContarPorTipo(TipoItem.Moeda)}";
+        if (inventario == null) return;
+
+        int totalMoedas = inventario.ContarPorTipo(TipoItem.Moeda);
+        int totalReliquias = inventario.ContarPorTipo(TipoItem.Reliquia);
+        int metaReliquias = objetivo != null ? objetivo.Meta : 5;
+
+        if (textoMoedas != null)
+            textoMoedas.text = $"Moedas: {totalMoedas}";
 
         if (textoReliquias != null)
-        {
-            if (objetivo != null)
-                textoReliquias.text = $"Relíquias: {objetivo.Coletadas}/{objetivo.Meta}";
-            else if (inventario != null)
-                textoReliquias.text = $"Relíquias: {inventario.ContarPorTipo(TipoItem.Reliquia)}";
-        }
+            textoReliquias.text = $"Relíquias: {totalReliquias}/{metaReliquias}";
+
+        Debug.Log($"[HUDInventario] HUD Atualizado em tempo real: Moedas={totalMoedas} | Relíquias={totalReliquias}/{metaReliquias}");
     }
 
     private void AtualizarReliquias(int coletadas, int meta)
@@ -93,6 +142,9 @@ public class HUDInventario : MonoBehaviour
 
     private void MostrarAviso(ItemColetavel coletavel)
     {
+        if (jogadorMorto)
+            return;
+
         coletavelEmFoco = coletavel;
 
         if (textoAviso != null)
@@ -110,12 +162,39 @@ public class HUDInventario : MonoBehaviour
 
         coletavelEmFoco = null;
 
+        if (!jogadorMorto && painelAviso != null)
+            painelAviso.SetActive(false);
+    }
+
+    private void MostrarMensagemPortal(string mensagem)
+    {
+        if (jogadorMorto)
+            return;
+
+        if (textoAviso != null)
+            textoAviso.text = mensagem;
+
+        if (painelAviso != null)
+            painelAviso.SetActive(true);
+    }
+
+    private void EsconderMensagemPortal()
+    {
+        if (jogadorMorto || coletavelEmFoco != null)
+            return;
+
         if (painelAviso != null)
             painelAviso.SetActive(false);
+
+        if (textoAviso != null)
+            textoAviso.text = string.Empty;
     }
 
     private void ExibirMorte()
     {
+        jogadorMorto = true;
+        coletavelEmFoco = null;
+
         if (textoAviso != null)
             textoAviso.text = "<color=#FF3333><b>💀 VOCÊ FOI ELIMINADO!</b></color>\nPressione <b>[R]</b> para Renascer";
 
@@ -125,6 +204,8 @@ public class HUDInventario : MonoBehaviour
 
     private void EsconderMorte()
     {
+        jogadorMorto = false;
+
         if (painelAviso != null)
             painelAviso.SetActive(false);
 
@@ -141,6 +222,18 @@ public class HUDInventario : MonoBehaviour
             StopCoroutine(rotinaNotificacao);
 
         rotinaNotificacao = StartCoroutine(RotinaNotificacao($"+{quantidade} {item.NomeExibicao}"));
+    }
+
+    private void MostrarNotificacaoCura(ItemDados item)
+    {
+        if (textoNotificacao == null || item == null)
+            return;
+
+        if (rotinaNotificacao != null)
+            StopCoroutine(rotinaNotificacao);
+
+        int cura = Mathf.RoundToInt(item.ValorCura);
+        rotinaNotificacao = StartCoroutine(RotinaNotificacao($"+{cura} HP ({item.NomeExibicao})"));
     }
 
     private IEnumerator RotinaNotificacao(string mensagem)

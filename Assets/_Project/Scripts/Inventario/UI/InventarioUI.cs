@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TMPro;
+using Unity.Cinemachine;
 using UnityEngine;
 
 public class InventarioUI : MonoBehaviour
@@ -23,11 +24,17 @@ public class InventarioUI : MonoBehaviour
     private readonly List<SlotUI> slotsUI = new List<SlotUI>();
     private readonly Dictionary<Behaviour, bool> estadoAnterior = new Dictionary<Behaviour, bool>();
     private float escalaTempoAnterior = 1f;
+    private bool inscritoInventario;
+
+    public static event System.Action<bool> AoAlterarVisibilidade;
 
     public bool EstaAberto => painel != null && painel.activeSelf;
 
     private void Awake()
     {
+        if (inventario == null)
+            inventario = FindFirstObjectByType<Inventario>();
+
         if (inventario == null || painel == null || contenedorSlots == null || prefabSlot == null)
         {
             Debug.LogError("[InventarioUI] Missing references (inventario, painel, contenedorSlots or prefabSlot).", this);
@@ -35,6 +42,7 @@ public class InventarioUI : MonoBehaviour
             return;
         }
 
+        GarantirComponentesBloqueados();
         CriarSlots();
         painel.SetActive(false);
         ExibirDetalhes(null);
@@ -42,17 +50,63 @@ public class InventarioUI : MonoBehaviour
 
     private void OnEnable()
     {
-        if (inventario != null)
+        InputMobileBridge.AoSolicitarInventario += AlternarInventario;
+
+        if (inventario == null)
+            inventario = FindFirstObjectByType<Inventario>();
+
+        if (inventario != null && !inscritoInventario)
+        {
             inventario.AoMudar += Atualizar;
+            inscritoInventario = true;
+        }
     }
 
     private void OnDisable()
     {
-        if (inventario != null)
+        InputMobileBridge.AoSolicitarInventario -= AlternarInventario;
+
+        if (inventario != null && inscritoInventario)
+        {
             inventario.AoMudar -= Atualizar;
+            inscritoInventario = false;
+        }
 
         if (EstaAberto)
-            Fechar();
+        {
+            if (gameObject.scene.isLoaded)
+            {
+                Fechar();
+            }
+            else
+            {
+                if (painel != null)
+                    painel.SetActive(false);
+
+                if (pausarJogo)
+                    Time.timeScale = escalaTempoAnterior;
+
+                AoAlterarVisibilidade?.Invoke(false);
+            }
+        }
+    }
+
+    private void GarantirComponentesBloqueados()
+    {
+        if (componentesBloqueados != null && componentesBloqueados.Length > 0)
+            return;
+
+        List<Behaviour> lista = new List<Behaviour>();
+
+        ControleJogador controle = FindFirstObjectByType<ControleJogador>();
+        if (controle != null)
+            lista.Add(controle);
+
+        CinemachineInputAxisController camInput = FindFirstObjectByType<CinemachineInputAxisController>();
+        if (camInput != null)
+            lista.Add(camInput);
+
+        componentesBloqueados = lista.ToArray();
     }
 
     private void Update()
@@ -107,8 +161,15 @@ public class InventarioUI : MonoBehaviour
             textoDescricao.text = temItem ? slot.Item.Descricao : string.Empty;
     }
 
+    private void AlternarInventario()
+    {
+        if (EstaAberto) Fechar();
+        else Abrir();
+    }
+
     public void Abrir()
     {
+        GarantirComponentesBloqueados();
         painel.SetActive(true);
         Atualizar();
 
@@ -129,6 +190,7 @@ public class InventarioUI : MonoBehaviour
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        AoAlterarVisibilidade?.Invoke(true);
     }
 
     public void Fechar()
@@ -146,7 +208,17 @@ public class InventarioUI : MonoBehaviour
         if (pausarJogo)
             Time.timeScale = escalaTempoAnterior;
 
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        if (InputMobileBridge.ModoMobileAtivo)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+        else
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
+        AoAlterarVisibilidade?.Invoke(false);
     }
 }
