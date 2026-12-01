@@ -23,6 +23,12 @@ public class ControleJogador : MonoBehaviour
     [Header("Áudio dos Passos")]
     [SerializeField] private AudioSource passosAudioSource;
     [SerializeField] private AudioClip[] passosAudioClips;
+    [SerializeField, Range(0f, 1f)] private float volumePassos = 0.65f;
+    [SerializeField, Range(0f, 1f)] private float volumePassosCorrida = 0.95f;
+    [SerializeField, Range(0f, 1f)] private float volumeAterrissagem = 0.95f;
+    [SerializeField, Range(0f, 1f)] private float pesoMinimoAnimacaoPasso = 0.35f;
+    [SerializeField, Min(0.05f)] private float cooldownPassoCaminhada = 0.26f;
+    [SerializeField, Min(0.05f)] private float cooldownPassoCorrida = 0.16f;
 
     [Header("Movimento")]
     [SerializeField] private float velocidade = 3.0f;
@@ -46,6 +52,9 @@ public class ControleJogador : MonoBehaviour
     private float velocidadeAtual;
     private float velocidadeY;
     private bool estaNoChao;
+    private bool estaCorrendo;
+    private float ultimoTempoPasso = -10f;
+    private int ultimoIndicePasso = -1;
 
     private void Awake()
     {
@@ -57,8 +66,25 @@ public class ControleJogador : MonoBehaviour
             transformCamera = Camera.main.transform;
         }
 
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        // Garante um AudioSource próprio de efeito (2D, sem loop) para não conflitar com a música de fundo
+        if (passosAudioSource == null || passosAudioSource.loop)
+        {
+            passosAudioSource = gameObject.AddComponent<AudioSource>();
+            passosAudioSource.playOnAwake = false;
+            passosAudioSource.loop = false;
+            passosAudioSource.spatialBlend = 0f;
+        }
+
+        if (InputMobileBridge.ModoMobileAtivo)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+        else
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
     }
 
     private void Start()
@@ -100,8 +126,9 @@ public class ControleJogador : MonoBehaviour
 
     private void ProcessarMovimento()
     {
-        float horizontal = Input.GetAxisRaw("Horizontal");
-        float vertical = Input.GetAxisRaw("Vertical");
+        Vector2 movimentoMobile = InputMobileBridge.Movimento;
+        float horizontal = Input.GetAxisRaw("Horizontal") + movimentoMobile.x;
+        float vertical = Input.GetAxisRaw("Vertical") + movimentoMobile.y;
 
         Vector2 inputDirecional = new Vector2(horizontal, vertical);
 
@@ -147,7 +174,9 @@ public class ControleJogador : MonoBehaviour
             );
         }
 
-        // Verifica o contato com o chão
+        // Verifica o contato com o chão preservando o estado anterior para detectar aterrissagem
+        bool estavaNoChao = estaNoChao;
+        float velocidadeYAnterior = velocidadeY;
         estaNoChao = character.isGrounded;
 
         if (estaNoChao && velocidadeY < 0f)
@@ -156,7 +185,8 @@ public class ControleJogador : MonoBehaviour
         }
 
         // Pulo
-        if (Input.GetButtonDown("Jump") && estaNoChao)
+        bool puloMobile = InputMobileBridge.ConsumirPulo();
+        if ((Input.GetButtonDown("Jump") || puloMobile) && estaNoChao)
         {
             velocidadeY = Mathf.Sqrt(alturaPulo * -2f * gravidade);
 
@@ -171,9 +201,11 @@ public class ControleJogador : MonoBehaviour
         bool temMovimento = inputDirecional.sqrMagnitude > 0.01f;
 
         bool correndo =
-            Input.GetKey(KeyCode.LeftShift) &&
+            (Input.GetKey(KeyCode.LeftShift) || InputMobileBridge.Correndo) &&
             temMovimento &&
             inputDirecional.y > 0.1f;
+
+        estaCorrendo = correndo;
 
         float velocidadeAlvo = correndo
             ? velocidadeCorrida
@@ -209,29 +241,55 @@ public class ControleJogador : MonoBehaviour
 
         character.Move(movimentoFinal * Time.deltaTime);
 
-        // Atualiza estado do chão
+        // Atualiza estado do chão e dispara som de aterrissagem após pulo/queda
         estaNoChao = character.isGrounded;
         animator.SetBool(noChaoHash, estaNoChao);
+
+        if (!estavaNoChao && estaNoChao && velocidadeYAnterior <= -3.0f)
+        {
+            TocarPasso(volumeAterrissagem, Random.Range(0.84f, 0.90f));
+        }
     }
 
-    // Áudio dos passos
-    private void Passos()
+    // Áudio dos passos chamado pelos Animation Events dos clipes de caminhada e corrida
+    private void Passos(AnimationEvent evt)
     {
         if (!estaNoChao || velocidadeAtual < 0.2f)
             return;
 
-        if (passosAudioSource != null &&
-            passosAudioClips != null &&
-            passosAudioClips.Length > 0)
+        // Ignora clipes secundários com baixo peso durante misturas do Blend Tree
+        if (evt != null && evt.animatorClipInfo.weight < pesoMinimoAnimacaoPasso)
+            return;
+
+        float cooldown = estaCorrendo ? cooldownPassoCorrida : cooldownPassoCaminhada;
+        if (Time.time - ultimoTempoPasso < cooldown)
+            return;
+
+        float volume = estaCorrendo ? volumePassosCorrida : volumePassos;
+        float pitch = estaCorrendo ? Random.Range(1.00f, 1.10f) : Random.Range(0.94f, 1.04f);
+        TocarPasso(volume, pitch);
+    }
+
+    private void TocarPasso(float volume, float pitch)
+    {
+        if (passosAudioSource == null ||
+            passosAudioClips == null ||
+            passosAudioClips.Length == 0)
+            return;
+
+        int index = Random.Range(0, passosAudioClips.Length);
+        if (passosAudioClips.Length > 1 && index == ultimoIndicePasso)
         {
-            int index = Random.Range(0, passosAudioClips.Length);
+            index = (index + Random.Range(1, passosAudioClips.Length)) % passosAudioClips.Length;
+        }
 
-            AudioClip clip = passosAudioClips[index];
-
-            if (clip != null)
-            {
-                passosAudioSource.PlayOneShot(clip);
-            }
+        AudioClip clip = passosAudioClips[index];
+        if (clip != null)
+        {
+            ultimoIndicePasso = index;
+            ultimoTempoPasso = Time.time;
+            passosAudioSource.pitch = pitch;
+            passosAudioSource.PlayOneShot(clip, volume);
         }
     }
 
