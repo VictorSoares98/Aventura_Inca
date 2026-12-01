@@ -16,8 +16,8 @@
 | **Engine** | Unity `6000.3.23f1` |
 | **Pipeline Gráfico** | Universal Render Pipeline (URP `17.3.0`) |
 | **Principais Pacotes** | Cinemachine (`3.1.7`), AI Navigation (`2.0.16`), Input System (`1.20.0`), uGUI (`2.0.0`) |
-| **Plataformas-Alvo** | Windows (`.exe` / `StandaloneWindows64`) e Android (`.apk`) |
-| **Cena Oficial / Principal** | `Assets/_Project/Scenes/Cena_principal.unity` |
+| **Plataformas-Alvo** | Windows (`.exe` / `StandaloneWindows64`) e Android (`.apk`, `IL2CPP` + `ARM64`, `Landscape`) |
+| **Cenas Oficiais (Build Settings `0..3`)** | `0: Cena_MenuPrincipal` · `1: Cena_principal` (Fase 1) · `2: Cena_Fase2_Ruinas` (Fase 2) · `3: Cena_Fase3_Nave` (Fase 3) |
 | **Cena de Desenvolvimento/Testes** | `Assets/_Project/Scenes/Cena_Coletaveis_Inventario.unity` |
 
 ---
@@ -76,16 +76,16 @@ Esta seção formaliza a relação entre regras do sistema (**Mecânica**), comp
 
 ### 5.1. Mecânica (*Mechanics*)
 Conjunto de ações, sistemas e restrições implementados e planejados:
-- **Locomoção e Câmera 3D:** Caminhada (`3.0 m/s`), corrida para frente (`6.0 m/s`), pulo (`1.2 m` de altura), rotação orientada à câmera Cinemachine e empurrão físico de objetos com `Rigidbody`.
-- **Coleta e Inventário:** Coleta automática ao contato (moedas) ou interativa com `E` (relíquias e consumíveis), armazenamento em grade de `20` slots (`Inventario.cs`), uso de poções de cura (`Pocao_Vida`) e contagem de progresso rumo à meta de relíquias (`ObjetivoReliquias.cs`).
-- **Combate Ambiental, Armadilhas e Inimigo Perseguidor:** Dano contínuo/pontual por armadilhas (`Armadilha.cs`, padrão `20` de dano), perseguição via `NavMeshAgent` (com fallback direto) em raio de `30 m`, carência inicial de `3.5 s`, preparo de golpe (`0.7 s` de *windup* a `2.2 m`) com golpe letal caso o jogador permaneça no alcance, além de estado de morte e renascimento (`R`).
-- **Progressão e Expansão Futura:** Transição entre múltiplas fases pelo percurso e mecânicas de metamorfose, decifração de hieróglifos, escavação e veículos de época.
+- **Locomoção e Câmera 3D (PC e Android):** Caminhada (`3.0 m/s`), corrida para frente (`6.0 m/s`), pulo (`1.2 m` de altura), rotação orientada à câmera Cinemachine (mouse no PC / arraste na tela no Android), joystick virtual e botões *touch* (`Prefab_ControlesMobile`), além de empurrão físico de objetos com `Rigidbody`.
+- **Coleta, Cura e Inventário:** Coleta automática ao contato (moedas) ou interativa com `E` / botão *touch* (relíquias e consumíveis), armazenamento em grade de `20` slots (`Inventario.cs`), cura imediata de `+25 HP` ao pegar `Pocao_Vida` estando ferido (ou armazenamento no inventário se a vida estiver cheia) e contagem de progresso rumo à meta de relíquias (`ObjetivoReliquias.cs`).
+- **Combate Ambiental, Armadilhas e Inimigo Perseguidor:** Dano por armadilhas (`Armadilha.cs`, padrão `20` de dano), perseguição via `NavMeshAgent` (com fallback com desvio de obstáculos e formação de bando) em raio de `30 m`, carência inicial de `3.5 s`, preparo de golpe (`0.6 s` de *windup* a `2.0 m`, alcance máximo `2.35 m` no cone frontal) aplicando `25` de dano por golpe, além de estado de morte e renascimento (`R` / botão mobile).
+- **Progressão Multi-Fase e Áudio Completo:** Menu Principal com acesso direto às 3 fases jogáveis, transição no percurso via `PortalProximaFase` (com feixe sinalizador), `TelaVitoriaUI` ao concluir a Fase 3 e 3 camadas de áudio (trilha de fundo em loop, passos/aterrissagem sincronizados e efeitos sonoros contextuais).
 
 ### 5.2. Dinâmica (*Dynamics*)
 Comportamentos emergentes produzidos pela interação das mecânicas durante o jogo:
 - **Gestão de Risco vs. Recompensa:** Para alcançar relíquias em áreas vigiadas, o jogador precisa decidir entre atrair e contornar o inimigo perseguidor ou avançar rapidamente usando a corrida.
-- **Leitura de *Windup* e Esquiva:** Como o perseguidor sinaliza o ataque durante `0.7 s` antes do impacto letal e alterna entre caminhada (`<= 8 m`) e corrida (`> 8 m`), cria-se uma dinâmica de posicionamento e fuga reativa.
-- **Gestão de Sobrevivência e Recursos:** Ao sofrer dano em armadilhas, o jogador abre o inventário (`I`) para decidir o melhor momento de consumir `Pocao_Vida` (impedindo desperdício com vida cheia).
+- **Leitura de *Windup* e Esquiva:** Como o perseguidor sinaliza o ataque durante `0.6 s` antes do impacto no cone frontal (`2.35 m`) e alterna entre caminhada (`<= 8 m`) e corrida (`> 8 m`), cria-se uma dinâmica de posicionamento, esquiva lateral e fuga reativa.
+- **Gestão de Sobrevivência e Recursos:** Ao sofrer dano em armadilhas (`20`) ou golpes da besta (`25`), o jogador pode coletar `Pocao_Vida` para cura imediata ou abrir o inventário (`I`) para consumir poções guardadas quando a vida estava cheia.
 - **Exploração Orientada por Feedback:** Contadores no HUD, avisos contextuais de coleta e notificações temporárias guiam a navegação pelo mapa sem interromper o ritmo.
 
 ### 5.3. Estética (*Aesthetics*)
@@ -103,13 +103,13 @@ Sensações principais que o protótipo busca despertar no jogador:
 2. **Coleta de Itens:**
    - **Moedas (`Moeda_Ouro`):** Coletadas automaticamente ao tocar no colisor *trigger* do objeto;
    - **Relíquias (`Reliquia_Inca`) e Consumíveis (`Pocao_Vida`):** Exigem proximidade e pressionamento da tecla `E`. Ao concluir a coleta total, o objeto é removido da cena.
-3. **Uso do Inventário e Cura:** O inventário comporta até `20` slots (`I` abre/fecha; `Esc` fecha). Clicar em um slot com `Pocao_Vida` recupera `25` pontos de vida, consumindo `1` unidade — o uso é bloqueado se a vida já estiver em `100%` ou se o jogador estiver morto.
+3. **Uso do Inventário e Cura:** O inventário comporta até `20` slots (`I` abre/fecha; `Esc` fecha). Coletar `Pocao_Vida` estando ferido cura `+25` pontos de vida na hora; com vida cheia (`100%`), a poção é guardada no inventário para ser usada clicando no slot quando necessário (uso bloqueado com vida cheia ou morto).
 4. **Comportamento do Inimigo Perseguidor:**
    - Aguarda `3.5 s` no início da partida (e `2.5 s` de trégua após o respawn do jogador) antes de iniciar perseguição;
-   - Detecta e persegue o jogador até `30 m` (`2.5 m/s` andando até `8 m`; `5.0 m/s` correndo acima de `8 m`);
-   - Ao entrar na distância de ataque (`2.2 m`) ou colidir, inicia preparo de `0.7 s` executando animação (`Attack1`, `Attack2` ou `Attack3`). Se o jogador permanecer dentro de `3.2 m` ao fim do preparo, sofre dano letal instantâneo.
-5. **Derrota e Renascimento (Respawn):** Ao atingir `0` de vida, os controles de locomoção são bloqueados, o HUD exibe a mensagem de eliminação e o jogador pode pressionar `R` para renascer com vida cheia.
-6. **Condição de Vitória / Avanço de Fase:** Coletar a quantidade-alvo de relíquias definida em `ObjetivoReliquias.cs` (padrão `5` relíquias) e avançar no percurso rumo à próxima fase.
+   - Detecta e persegue o jogador até `30 m` (`2.5 m/s` andando até `8 m`; `5.0 m/s` correndo acima de `8 m`), desviando de obstáculos do cenário e mantendo formação separada em bando;
+   - Ao entrar na distância de ataque (`2.0 m`), inicia preparo de `0.6 s` executando animação (`Attack1`, `Attack2` ou `Attack3`). Se o jogador permanecer dentro de `2.35 m` à frente da criatura ao fim do preparo, sofre `25` pontos de dano (4 golpes para eliminar um jogador com vida cheia), seguido de recarga de `1.8 s`.
+5. **Derrota e Renascimento (Respawn):** Ao atingir `0` de vida, os controles de locomoção são bloqueados, o HUD exibe a mensagem de eliminação e o jogador pode pressionar `R` (ou o botão mobile `RENASCER`) para renascer com vida cheia.
+6. **Condição de Vitória / Avanço de Fase:** Coletar a quantidade-alvo de relíquias definida em `ObjetivoReliquias.cs` (padrão `5` relíquias) e cruzar o `PortalProximaFase` para avançar da Fase 1 → Fase 2 → Fase 3; ao concluir a Fase 3, exibe a `TelaVitoriaUI` com opções de jogar novamente ou voltar ao Menu Principal.
 
 ---
 
@@ -173,30 +173,23 @@ De acordo com a especificação conceitual, a experiência completa contempla se
 
 As listas abaixo documentam o que já está implementado na base técnica atual em `Assets/_Project/` em comparação ao restante previsto para o projeto e avaliação.
 
-### 10.1. Implementado no Protótipo Unity
-- **Movimentação em Terceira Pessoa (`ControleJogador.cs`):** Caminhada (`3.0`), corrida para frente com `Left Shift` (`6.0`), pulo com gravidade (`1.2`), rotação alinhada à câmera, amortecimento de parâmetros no `Animator` (`Locomocao` Blend Tree, `Corrida`, `Jump` no personagem Mixamo `Ch18_nonPBR`), som de passos, empurrão físico de objetos com `Rigidbody`, atalho `R` para renascimento e método auxiliar `ForcarAtivarMovimento()`.
-- **Sistema de Vida, Morte e Respawn (`VidaPersonagem.cs`):** Controle de vida máxima (`100` por padrão), recebimento de dano, cura, barra de vida no HUD (`Image.fillAmount`), eventos estáticos `AoJogadorMorrer` / `AoJogadorRenascer`, desativação do controle ao morrer e método `Renascer()`.
-- **Armadilhas (`Armadilha.cs`):** Gatilhos que aplicam dano ao jogador (padrão `20`) com opção de autodestruição ao contato (`destruirAoTocar`).
-- **Inimigo Perseguidor (`InimigoPerseguidor.cs`):** Perseguição via `NavMeshAgent` (com fallback direcional caso não haja NavMesh assado na área) em raio de `30 m`, carência inicial de `3.5 s`, transição entre caminhada (`WalkF`) e corrida (`Run`), preparo de ataque (`0.7 s`) com animações (`Attack1`/`Attack2`/`Attack3`), golpe letal por proximidade ou colisão/trigger e trégua de `2.5 s` ao jogador renascer.
-- **Inventário, Itens e Coletáveis (`Inventario.cs`, `ItemDados.cs`, `ItemColetavel.cs`):**
-  - Inventário com capacidade padrão de `20` slots e suporte a itens empilháveis ou únicos (`ScriptableObject` via `ItemDados`);
-  - Três tipos de item (`Moeda`, `Reliquia`, `Consumivel`), com os assets `Moeda_Ouro.asset`, `Pocao_Vida.asset` e `Reliquia_Inca.asset` em `Assets/_Project/Data/Itens/`;
-  - Coleta automática (para moedas no modo `PorTipoDoItem`) ou interativa via tecla `E`, com animação de rotação/flutuação e ajuste automático de altura ao terreno.
-- **HUD, UI do Inventário e Objetivo (`HUDInventario.cs`, `InventarioUI.cs`, `SlotUI.cs`, `ObjetivoReliquias.cs`):**
-  - Contadores de moedas e progresso de relíquias em tempo real (meta padrão de `5` relíquias com evento `UnityEvent` ao concluir);
-  - Aviso contextual de interação, aviso de eliminação com instrução de respawn (`[R]`), notificação temporária de coleta e painel de inventário abrindo/fechando com `I` (ou `Esc` para fechar) com exibição de nome, descrição e consumo de poções de vida.
-- **Ferramenta de Editor (`GeradorColetaveisAutomatico.cs`):** Utilitários de menu (`Aventura Inca/1..6`) para gerar coletáveis/prefabs, montar HUD/inventário, elevar itens acima do solo, espalhar itens com inimigo, reposicionar inimigo a `20 m` e restaurar movimento do jogador.
-- **Cenas:** `Cena_principal.unity` (cena oficial preservada para integração) e `Cena_Coletaveis_Inventario.unity` (cena isolada de desenvolvimento e testes).
+### 10.1. Implementado no Protótipo Unity (Entrega P2)
+- **Menu Principal, 3 Fases Jogáveis e Transição (`MenuPrincipalController.cs`, `PortalProximaFase.cs`, `TelaVitoriaUI.cs`):** `Cena_MenuPrincipal.unity` com botões *Jogar*, *Selecionar Fase* (acesso direto às Fases 1, 2 e 3) e *Sair*; 3 fases em regiões distintas do mapa desértico (`Cena_principal.unity`, `Cena_Fase2_Ruinas.unity` e `Cena_Fase3_Nave.unity`) registradas na ordem `0..3` no `EditorBuildSettings.asset`, portais com feixe luminoso e Tela de Vitória na Fase 3.
+- **Movimentação em Terceira Pessoa e Controles Mobile (`ControleJogador.cs`, `InputMobileBridge.cs`, `JoystickVirtualUI.cs`, `AreaToqueCameraMobile.cs`, `ControladorControlesMobile.cs`):** Caminhada (`3.0`), corrida (`6.0`), pulo (`1.2`), rotação orientada à câmera Cinemachine, animações Mixamo (`Ch18_nonPBR` com `Locomocao`, `Corrida` e `Jump`), passos e aterrissagem sincronizados, empurrão físico e interface *touch* Android (`Prefab_ControlesMobile`) com detecção automática de dispositivo móvel e simulação via `[F9]`.
+- **Sistema de Vida, Morte e Respawn (`VidaPersonagem.cs`, `HUDVida.cs`):** Controle de vida máxima (`100`), dano, cura, barra de vida desacoplada por eventos, sons de dano/cura/morte, tela de eliminação e renascimento via `R` ou botão mobile.
+- **Armadilhas e Inimigo Perseguidor (`Armadilha.cs`, `InimigoPerseguidor.cs`):** Armadilhas de piso (`20` de dano) e besta perseguidora (`SciFi Beast06 Bull`) com `NavMeshAgent` + fallback multi-terreno, desvio proativo e bloqueio físico contra obstáculos do cenário, formação de bando com separação Boids, sincronização de velocidade de passada (*Stride Matching*), *windup* de `0.6 s` a `2.0 m` e dano calibrado de `25` por golpe.
+- **Inventário, Itens e Coletáveis (`Inventario.cs`, `ItemDados.cs`, `ItemColetavel.cs`, `HUDInventario.cs`, `InventarioUI.cs`, `ObjetivoReliquias.cs`):** Inventário de `20` slots, `Moeda_Ouro` (coleta automática), `Reliquia_Inca` (coleta interativa + meta de fase) e `Pocao_Vida` (cura imediata `+25 HP` quando ferido ou armazenamento no inventário quando com vida cheia).
+- **3 Camadas de Áudio e Prefabs Modulares:** Música de fundo em loop (`Prefab_MusicaFundo` — `Desert Music Pack`), 8 variações de passos na areia + aterrissagem e SFX contextuais em `Assets/_Project/Audio/SFX/`, além dos prefabs padronizados (`Prefab_Jogador`, `Prefab_HUD_Sistema`, `Prefab_Camera`, `Prefab_ControlesMobile`, `Prefab_PortalProximaFase`, `Prefab_TelaVitoria`, `Prefab_Inimigo_Beast`).
+- **Ferramentas de Editor e Qualidade (`Assets/_Project/Scripts/Editor/`):** Utilitários de geração, organização Sortify, assentamento no solo, auditoria automatizada (`AuditorQualidadeP2.cs` — `36` prefabs/assets distintos, `0` referências *Missing*) e otimização dedicada para `.apk` (`OtimizadorBuildAndroid.cs`).
 
-### 10.2. Planejado (Próximas Entregas e Roadmap Conceitual)
-- **Estrutura Multi-Cena e Menu Principal:** Criação de `Cena_MenuPrincipal.unity` com acesso a pelo menos `3` cenas jogáveis funcionais, gatilhos de transição de fase no percurso (`SceneManager.LoadScene`) e registro completo no `EditorBuildSettings.asset`.
-- **Áudio de Contexto:** Atribuir `AudioClip` de coleta no campo `somColeta` dos prefabs `Coletavel_Moeda`, `Coletavel_Pocao` e `Coletavel_Reliquia` (além de efeitos opcionais de dano/ataque).
-- **Padronização em Prefabs e Suporte Mobile:** Transformar Player/HUD/Câmera em Prefabs para uso uniforme em todas as cenas e adicionar controles *touch* na tela para gerar e validar os builds **Windows (`.exe`)** e **Android (`.apk`)**.
-- **Expansão Conceitual do GDD:** Sistema de metamorfose molecular (energia/disfarces/exposição), veículos de época adaptados, escavação/escalada/chicote, decifração de hieróglifos, sobrevivência climática (calor, tempestades, desmoronamentos), fauna do deserto, mercenários humanos e fase final no núcleo da nave espacial.
+### 10.2. Roadmap Futuro (Expansão Pós-Protótipo)
+- **Expansão Conceitual do GDD:** Sistema de metamorfose molecular (energia/disfarces/exposição), veículos de época adaptados, escavação/escalada/chicote, decifração de hieróglifos, sobrevivência climática (calor, tempestades, desmoronamentos), fauna do deserto e mercenários humanos.
 
 ---
 
 ## 11. Controles do Protótipo
+
+### 11.1. PC (Teclado e Mouse)
 
 | Entrada | Ação | Script Responsável |
 | :--- | :--- | :--- |
@@ -207,5 +200,17 @@ As listas abaixo documentam o que já está implementado na base técnica atual 
 | `E` | Coletar relíquias e consumíveis no alcance | `ItemColetavel.cs` |
 | `I` | Abrir / fechar painel do inventário | `InventarioUI.cs` |
 | `Esc` | Fechar painel do inventário (quando aberto) | `InventarioUI.cs` |
-| `R` | Renascer com vida cheia quando eliminado | `ControleJogador.cs` / `VidaPersonagem.cs` |
+| `R` | Renascer com vida cheia quando eliminado | `VidaPersonagem.cs` |
 | Clique no slot do inventário | Visualizar detalhes / usar consumível (`Pocao_Vida`) | `InventarioUI.cs` / `SlotUI.cs` |
+
+### 11.2. Android (Tela de Toque — `Prefab_ControlesMobile`)
+
+| Entrada Touch | Ação | Script Responsável |
+| :--- | :--- | :--- |
+| **Joystick Virtual** (canto inferior esquerdo) | Mover personagem | `JoystickVirtualUI.cs` / `InputMobileBridge.cs` |
+| **Arraste na metade direita da tela** | Rotacionar câmera orbital | `AreaToqueCameraMobile.cs` |
+| Botão **PULAR** | Pular | `ControladorControlesMobile.cs` |
+| Botão **CORRER** | Alternar corrida | `ControladorControlesMobile.cs` |
+| Botão **PEGAR** *(contextual)* | Coletar relíquias / poções no alcance | `ControladorControlesMobile.cs` / `ItemColetavel.cs` |
+| Botão **INVENTÁRIO** | Abrir / fechar inventário (e tocar no slot para usar poção) | `ControladorControlesMobile.cs` / `InventarioUI.cs` |
+| Botão **RENASCER** *(exibido ao morrer)* | Renascer com vida cheia | `ControladorControlesMobile.cs` / `VidaPersonagem.cs` |
