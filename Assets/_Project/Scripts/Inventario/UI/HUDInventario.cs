@@ -80,6 +80,7 @@ public class HUDInventario : MonoBehaviour
         {
             ItemColetavel.AoEntrarAlcance += MostrarAviso;
             ItemColetavel.AoSairAlcance += EsconderAviso;
+            ItemColetavel.AoConsumirAoColetar += MostrarNotificacaoCura;
             PortalProximaFase.AoExibirMensagemPortal += MostrarMensagemPortal;
             PortalProximaFase.AoOcultarMensagemPortal += EsconderMensagemPortal;
             VidaPersonagem.AoJogadorMorrer += ExibirMorte;
@@ -107,6 +108,7 @@ public class HUDInventario : MonoBehaviour
         {
             ItemColetavel.AoEntrarAlcance -= MostrarAviso;
             ItemColetavel.AoSairAlcance -= EsconderAviso;
+            ItemColetavel.AoConsumirAoColetar -= MostrarNotificacaoCura;
             PortalProximaFase.AoExibirMensagemPortal -= MostrarMensagemPortal;
             PortalProximaFase.AoOcultarMensagemPortal -= EsconderMensagemPortal;
             VidaPersonagem.AoJogadorMorrer -= ExibirMorte;
@@ -220,6 +222,18 @@ public class HUDInventario : MonoBehaviour
             StopCoroutine(rotinaNotificacao);
 
         rotinaNotificacao = StartCoroutine(RotinaNotificacao($"+{quantidade} {item.NomeExibicao}"));
+    }
+
+    private void MostrarNotificacaoCura(ItemDados item)
+    {
+        if (textoNotificacao == null || item == null)
+            return;
+
+        if (rotinaNotificacao != null)
+            StopCoroutine(rotinaNotificacao);
+
+        int cura = Mathf.RoundToInt(item.ValorCura);
+        rotinaNotificacao = StartCoroutine(RotinaNotificacao($"+{cura} HP ({item.NomeExibicao})"));
     }
 
     private IEnumerator RotinaNotificacao(string mensagem)

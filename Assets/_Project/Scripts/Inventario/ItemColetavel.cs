@@ -20,6 +20,8 @@ public class ItemColetavel : MonoBehaviour
     [SerializeField] private ModoColeta modoColeta = ModoColeta.PorTipoDoItem;
     [SerializeField] private KeyCode teclaColeta = KeyCode.E;
     [SerializeField] private string tagJogador = "Player";
+    [Tooltip("When enabled, healing consumables heal immediately on pickup if the player is injured; otherwise stored in inventory.")]
+    [SerializeField] private bool usarConsumivelAoColetarSeFerido = true;
 
     [Header("Animação")]
     [SerializeField] private float velocidadeGiro = 90f;
@@ -41,6 +43,9 @@ public class ItemColetavel : MonoBehaviour
 
     /// <summary>Raised when the player leaves the range or the collectible is gone.</summary>
     public static event Action<ItemColetavel> AoSairAlcance;
+
+    /// <summary>Raised when a healing consumable is immediately used on pickup.</summary>
+    public static event Action<ItemDados> AoConsumirAoColetar;
 
     public ItemDados Item => item;
     public KeyCode TeclaColeta => teclaColeta;
@@ -171,12 +176,26 @@ public class ItemColetavel : MonoBehaviour
         if (coletado)
             return;
 
-        int adicionado = inventario.Adicionar(item, quantidade);
+        bool consumiuNaColeta = false;
+        if (usarConsumivelAoColetarSeFerido && item.Tipo == TipoItem.Consumivel && quantidade > 0)
+        {
+            if (item.TentarUsar(inventario.gameObject))
+            {
+                quantidade -= 1;
+                consumiuNaColeta = true;
+                AoConsumirAoColetar?.Invoke(item);
+            }
+        }
 
-        if (adicionado <= 0)
-            return; // Inventory full: Inventario already logs the reason
+        if (quantidade > 0)
+        {
+            int adicionado = inventario.Adicionar(item, quantidade);
 
-        quantidade -= adicionado;
+            if (adicionado <= 0 && !consumiuNaColeta)
+                return; // Inventory full: Inventario already logs the reason
+
+            quantidade -= adicionado;
+        }
 
         // Partial pickup: keep the remainder in the world
         if (quantidade > 0)
