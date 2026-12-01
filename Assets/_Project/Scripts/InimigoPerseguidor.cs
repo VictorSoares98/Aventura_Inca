@@ -40,11 +40,18 @@ public class InimigoPerseguidor : MonoBehaviour
     [Tooltip("Intervalo mínimo de descanso entre ataques consecutivos se o jogador sobreviver.")]
     [SerializeField] private float intervaloEntreAtaques = 1.8f;
 
-    [Header("Combate Letal")]
-    [Tooltip("Distância máxima para aplicar o ataque fatal no jogador.")]
-    [SerializeField] private float distanciaAtaque = 3.2f;
-    [SerializeField] private float danoLetal = 9999f;
-    [SerializeField] private bool matarInstantaneo = true;
+    [Header("Combate")]
+    [Tooltip("Distância horizontal (centro a centro) para iniciar o golpe corpo-a-corpo.")]
+    [SerializeField, Min(1.2f)] private float distanciaAtaque = 2.0f;
+    [Tooltip("Margem extra horizontal no momento do impacto após o windup.")]
+    [SerializeField, Range(0f, 1.0f)] private float margemImpactoAtaque = 0.35f;
+    [Tooltip("Diferença máxima de altura (Y) para o golpe atingir o jogador.")]
+    [SerializeField, Min(0.5f)] private float alturaMaximaAcerto = 1.6f;
+    [Tooltip("Produto escalar mínimo à frente da besta para o golpe acertar (0.25 ≈ ±75°).")]
+    [SerializeField, Range(-1f, 1f)] private float alinhamentoMinimoAcerto = 0.25f;
+    [Tooltip("Dano aplicado por golpe no jogador (padrão 25 = 4 golpes para 100 de vida).")]
+    [SerializeField, Min(1f)] private float danoLetal = 25f;
+    [SerializeField] private bool matarInstantaneo = false;
 
     [Header("Áudio")]
     [SerializeField] private AudioClip somAtaque;
@@ -89,20 +96,14 @@ public class InimigoPerseguidor : MonoBehaviour
 
     private void Awake()
     {
-        // Salvaguarda de alcance para instâncias em cenas antigas
-        if (distanciaAtaque < 3.0f)
-        {
-            distanciaAtaque = 3.2f;
-        }
-
         agente = GetComponent<NavMeshAgent>();
         if (agente != null)
         {
-            agente.radius = 1.35f;
+            agente.radius = 1.05f;
             agente.height = 2.0f;
             agente.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
             agente.avoidancePriority = 20 + (Mathf.Abs(GetInstanceID()) % 6) * 12;
-            agente.stoppingDistance = Mathf.Max(2.3f, distanciaAtaque * 0.75f);
+            agente.stoppingDistance = Mathf.Max(1.45f, distanciaAtaque * 0.78f);
             agente.angularSpeed = 360f;
             agente.acceleration = 10f;
             agente.autoBraking = true;
@@ -302,8 +303,9 @@ public class InimigoPerseguidor : MonoBehaviour
         }
 
         float distancia = Vector3.Distance(transform.position, jogador.position);
+        float distanciaHorizontal = ObterDistanciaHorizontalJogador();
 
-        // Se está no meio do preparo do ataque fatal (windup)
+        // Se está no meio do preparo do ataque (windup)
         if (preparandoAtaque)
         {
             PararMovimento();
@@ -313,8 +315,8 @@ public class InimigoPerseguidor : MonoBehaviour
             if (cronometroAtaque <= 0f)
             {
                 preparandoAtaque = false;
-                // Aplica o dano se o jogador ainda estiver no alcance tático
-                if (distancia <= distanciaAtaque + 1.2f)
+                // Aplica o dano apenas se o jogador estiver realmente ao alcance físico e à frente da besta
+                if (JogadorDentroDoAlcanceDeImpacto())
                 {
                     DesferirDanoFatal();
                 }
@@ -328,8 +330,10 @@ public class InimigoPerseguidor : MonoBehaviour
             return;
         }
 
-        // Início do ataque por proximidade física com verificação de recarga
-        if (distancia <= distanciaAtaque && cronometroRecargaAtaque <= 0f)
+        // Início do ataque por proximidade física real com verificação de altura e recarga
+        if (distanciaHorizontal <= distanciaAtaque &&
+            Mathf.Abs(transform.position.y - jogador.position.y) <= alturaMaximaAcerto &&
+            cronometroRecargaAtaque <= 0f)
         {
             IniciarPreparoAtaque();
             return;
@@ -430,7 +434,7 @@ public class InimigoPerseguidor : MonoBehaviour
             {
                 Vector3 vetorRelativo = -eixoAproximacao;
                 Vector3 dirSlot = Quaternion.Euler(0f, slotCentrado * 65f, 0f) * vetorRelativo;
-                float raioCerco = Mathf.Max(distanciaAtaque * 0.9f, 2.6f);
+                float raioCerco = Mathf.Max(distanciaAtaque * 0.85f, 1.65f);
                 destinoBase = jogador.position + dirSlot * raioCerco;
             }
 
@@ -606,9 +610,43 @@ public class InimigoPerseguidor : MonoBehaviour
         DefinirVelocidadeAnimator(1f);
     }
 
+    private float ObterDistanciaHorizontalJogador()
+    {
+        if (jogador == null)
+            return float.PositiveInfinity;
+
+        Vector3 diff = jogador.position - transform.position;
+        diff.y = 0f;
+        return diff.magnitude;
+    }
+
+    private bool JogadorDentroDoAlcanceDeImpacto()
+    {
+        if (jogador == null)
+            return false;
+
+        Vector3 diff = jogador.position - transform.position;
+        if (Mathf.Abs(diff.y) > alturaMaximaAcerto)
+            return false;
+
+        diff.y = 0f;
+        float distHorizontal = diff.magnitude;
+        float alcanceMaximo = distanciaAtaque + margemImpactoAtaque;
+        if (distHorizontal > alcanceMaximo)
+            return false;
+
+        // Se estiver praticamente colado, sempre acerta; caso contrário exige estar no cone frontal
+        if (distHorizontal <= 1.35f)
+            return true;
+
+        Vector3 dirJogador = diff / distHorizontal;
+        return Vector3.Dot(transform.forward, dirJogador) >= alinhamentoMinimoAcerto;
+    }
+
     private void OnTriggerEnter(Collider outro)
     {
-        if (jaAtacou || cronometroEspera > 0f) return;
+        if (jaAtacou || preparandoAtaque || cronometroEspera > 0f || cronometroRecargaAtaque > 0f || cronometroPosAtaque > 0f)
+            return;
 
         if (outro.CompareTag("Player") || outro.gameObject == jogador?.gameObject)
         {
@@ -618,7 +656,8 @@ public class InimigoPerseguidor : MonoBehaviour
 
     private void OnCollisionEnter(Collision col)
     {
-        if (jaAtacou || cronometroEspera > 0f) return;
+        if (jaAtacou || preparandoAtaque || cronometroEspera > 0f || cronometroRecargaAtaque > 0f || cronometroPosAtaque > 0f)
+            return;
 
         if (col.gameObject.CompareTag("Player") || col.gameObject == jogador?.gameObject)
         {
