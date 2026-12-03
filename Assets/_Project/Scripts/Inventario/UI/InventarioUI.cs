@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using Unity.Cinemachine;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class InventarioUI : MonoBehaviour
 {
@@ -21,12 +22,21 @@ public class InventarioUI : MonoBehaviour
     [SerializeField] private Behaviour[] componentesBloqueados;
     [SerializeField] private bool pausarJogo = false;
 
+    [Header("Troca por Sobrevivência")]
+    [SerializeField, Min(1)] private int custoMoedasCura = 5;
+    [SerializeField, Min(1f)] private float curaPorTroca = 25f;
+
     private readonly List<SlotUI> slotsUI = new List<SlotUI>();
     private readonly Dictionary<Behaviour, bool> estadoAnterior = new Dictionary<Behaviour, bool>();
     private float escalaTempoAnterior = 1f;
     private bool inscritoInventario;
+    private VidaPersonagem vidaJogador;
+    private Button botaoTrocaCura;
+    private TextMeshProUGUI textoBotaoTrocaCura;
 
     public static event System.Action<bool> AoAlterarVisibilidade;
+    public static event System.Action<int, float> AoTrocarMoedasPorCura;
+    public static int UltimoFrameEscConsumido { get; private set; } = -1;
 
     public bool EstaAberto => painel != null && painel.activeSelf;
 
@@ -44,6 +54,7 @@ public class InventarioUI : MonoBehaviour
 
         GarantirComponentesBloqueados();
         CriarSlots();
+        CriarBotaoTrocaSobrevivencia();
         painel.SetActive(false);
         ExibirDetalhes(null);
     }
@@ -118,6 +129,7 @@ public class InventarioUI : MonoBehaviour
         }
         else if (EstaAberto && Input.GetKeyDown(KeyCode.Escape))
         {
+            UltimoFrameEscConsumido = Time.frameCount;
             Fechar();
         }
     }
@@ -140,6 +152,92 @@ public class InventarioUI : MonoBehaviour
 
         for (int i = 0; i < slotsUI.Count; i++)
             slotsUI[i].Exibir(i < slots.Count ? slots[i] : null);
+
+        AtualizarBotaoTroca();
+    }
+
+    private void CriarBotaoTrocaSobrevivencia()
+    {
+        if (painel == null || painel.transform.Find("Btn_TrocarMoedasCura") != null)
+            return;
+
+        GameObject btnObj = new GameObject("Btn_TrocarMoedasCura", typeof(RectTransform), typeof(Image), typeof(Button));
+        btnObj.layer = 5;
+        btnObj.transform.SetParent(painel.transform, false);
+
+        RectTransform rt = btnObj.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0f);
+        rt.anchorMax = new Vector2(0.5f, 0f);
+        rt.pivot = new Vector2(0.5f, 0f);
+        rt.sizeDelta = new Vector2(330f, 44f);
+        rt.anchoredPosition = new Vector2(0f, 14f);
+
+        Image img = btnObj.GetComponent<Image>();
+        img.color = new Color(0.14f, 0.48f, 0.24f, 0.95f);
+
+        botaoTrocaCura = btnObj.GetComponent<Button>();
+        botaoTrocaCura.targetGraphic = img;
+        botaoTrocaCura.onClick.AddListener(TentarTrocarMoedasPorCura);
+
+        GameObject txtObj = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        txtObj.layer = 5;
+        txtObj.transform.SetParent(btnObj.transform, false);
+
+        RectTransform rtTxt = txtObj.GetComponent<RectTransform>();
+        rtTxt.anchorMin = Vector2.zero;
+        rtTxt.anchorMax = Vector2.one;
+        rtTxt.offsetMin = new Vector2(8f, 2f);
+        rtTxt.offsetMax = new Vector2(-8f, -2f);
+
+        textoBotaoTrocaCura = txtObj.GetComponent<TextMeshProUGUI>();
+        textoBotaoTrocaCura.fontSize = 18f;
+        textoBotaoTrocaCura.fontStyle = FontStyles.Bold;
+        textoBotaoTrocaCura.alignment = TextAlignmentOptions.Center;
+        textoBotaoTrocaCura.color = Color.white;
+
+        AtualizarBotaoTroca();
+    }
+
+    private void AtualizarBotaoTroca()
+    {
+        if (botaoTrocaCura == null || textoBotaoTrocaCura == null || inventario == null)
+            return;
+
+        if (vidaJogador == null)
+            vidaJogador = FindFirstObjectByType<VidaPersonagem>();
+
+        int moedas = inventario.ContarPorTipo(TipoItem.Moeda);
+        bool vidaDisponivel = vidaJogador != null && !vidaJogador.EstaMorto && !vidaJogador.EstaComVidaCheia;
+        bool podeTrocar = moedas >= custoMoedasCura && vidaDisponivel;
+
+        botaoTrocaCura.interactable = podeTrocar;
+
+        int curaInt = Mathf.RoundToInt(curaPorTroca);
+        if (vidaJogador != null && vidaJogador.EstaComVidaCheia)
+            textoBotaoTrocaCura.text = $"VIDA CHEIA ({moedas}/{custoMoedasCura} MOEDAS)";
+        else if (moedas < custoMoedasCura)
+            textoBotaoTrocaCura.text = $"CURAR +{curaInt} HP ({moedas}/{custoMoedasCura} MOEDAS)";
+        else
+            textoBotaoTrocaCura.text = $"TROCAR {custoMoedasCura} MOEDAS -> +{curaInt} HP";
+    }
+
+    public void TentarTrocarMoedasPorCura()
+    {
+        if (inventario == null)
+            return;
+
+        if (vidaJogador == null)
+            vidaJogador = FindFirstObjectByType<VidaPersonagem>();
+
+        if (vidaJogador == null || vidaJogador.EstaMorto || vidaJogador.EstaComVidaCheia)
+            return;
+
+        if (!inventario.RemoverPorTipo(TipoItem.Moeda, custoMoedasCura))
+            return;
+
+        vidaJogador.RecuperarVida(curaPorTroca);
+        AoTrocarMoedasPorCura?.Invoke(custoMoedasCura, curaPorTroca);
+        AtualizarBotaoTroca();
     }
 
     private void UsarItem(int indice)
