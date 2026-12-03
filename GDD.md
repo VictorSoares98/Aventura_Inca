@@ -2,7 +2,7 @@
 
 > **Subtítulo / Versão:** Versão Arqueólogo Metamorfo  
 > **Título Alternativo:** *O Segredo das Areias*  
-> **Autores:** Luan Victor das Chagas Soares, Carlos Nathan, Rafael de Souza do Carmo
+> **Autores:** Luan Victor das Chagas Soares, Carlos Nathan, Rafael de Souza do Carmo, Flavio Gabrig, Nilson Junior
 
 ---
 
