@@ -33,31 +33,23 @@
 ## 2. Tema, Cenário e Atmosfera
 
 ### Tema e Cenário
-O jogo abandona os ambientes aquáticos tradicionais e transporta o jogador para uma vasta região árida, composta por:
-- Desfiladeiros esculpidos pelo vento;
-- Cânions profundos;
-- Antigas catacumbas soterradas na terra seca.
+O jogo transporta o jogador para uma vasta **região desértica e pós-abandono** dividida em **3 fases distintas**:
+- **Fase 1 (`Cena_principal` — Deserto e Posto Abandonado):** planície árida cortada por estrada (`EasyRoads3D`), com posto de gasolina em ruínas, postes enferrujados, bancos, cones, barreiras viárias, veículos destruídos e cercas de arame farpado;
+- **Fase 2 (`Cena_Fase2_Ruinas` — Ruínas das Montanhas):** encostas montanhosas com formações rochosas, vegetação seca, cercas metálicas, neblina de pôr do sol e armadilhas mecânicas no solo;
+- **Fase 3 (`Cena_Fase3_Nave` — Zona dos Destroços):** região crepuscular tomada por destroços urbanos/industriais (trólebus destruído, quiosque, postes, placas danificadas e barreiras) vigiada por duas bestas cibernéticas guardiãs.
 
-O grande mistério da narrativa gira em torno de uma **civilização perdida** e dos destroços de uma **antiga nave espacial acidentada há séculos nas dunas** — conhecida e tratada pelos nativos e historiadores primitivos como um **"navio dos deuses"** caído na terra.
+O grande mistério da narrativa gira em torno de uma **civilização perdida** e dos destroços tecnológicos acidentados nas dunas, cujas relíquias energéticas são protegidas por criaturas mecânicas (*Sci-Fi Beast Bull*) e armadilhas ancestrais.
 
 ### Atmosfera
-Mistério arqueológico clássico misturado com ficção científica oculta, marcado por poeira constante, calor sufocante, ruínas enigmáticas e perigos ancestrais.
+Mistério arqueológico misturado com ficção científica e abandono desértico, reforçado por trilhas ambientais árabes/desérticas (*Desert Music Pack*), neblina atmosférica nas fases avançadas, estruturas deterioradas e tensão constante durante a perseguição dos guardiões.
 
 ---
 
 ## 3. Personagem Principal
 
-O protagonista é um **alienígena metamorfo** infiltrado na Terra. Para camuflar sua verdadeira identidade extraterrestre e transitar livremente por sítios arqueológicos e acampamentos humanos, ele assumiu a forma física permanente de um **arqueólogo corajoso ao estilo clássico (estilo Indiana Jones)**, equipado com:
-- Chapéu de aba larga;
-- Jaqueta de couro desgastada;
-- Ferramentas de escavação;
-- Um chicote adaptado.
+O protagonista é um **explorador/infiltrado** (`Ch18_nonPBR` — personagem humanoide da **Mixamo** com traje tático/jaqueta escura, boné e botas de campo) que percorre a região árida em busca das relíquias perdidas. No conceito narrativo expandido do jogo, ele oculta sua identidade alienígena metamorfa sob essa aparência humana para transitar pelas ruínas e recuperar a tecnologia secreta antes de rivais.
 
-### Habilidade Distintiva
-Utilizando sua capacidade de **mudança de forma molecular**, o protagonista pode mimetizar traços humanos para:
-- Se disfarçar de rivais específicos;
-- Enganar autoridades locais;
-- Acessar zonas restritas e caminhos bloqueados sem levantar suspeitas.
+- **Animações implementadas (`JogadorAnimator.controller`):** Blend Tree 2D de locomoção (`Idle` e caminhada em 4 direções), `Corrida` e `Jump`, com eventos de animação sincronizados aos 8 sons de passos na areia e som de aterrissagem.
 
 ---
 
@@ -103,12 +95,16 @@ Sensações principais que o protótipo busca despertar no jogador:
 2. **Coleta de Itens:**
    - **Moedas (`Moeda_Ouro`):** Coletadas automaticamente ao tocar no colisor *trigger* do objeto;
    - **Relíquias (`Reliquia_Inca`) e Consumíveis (`Pocao_Vida`):** Exigem proximidade e pressionamento da tecla `E`. Ao concluir a coleta total, o objeto é removido da cena.
-3. **Uso do Inventário e Cura:** O inventário comporta até `20` slots (`I` abre/fecha; `Esc` fecha). Coletar `Pocao_Vida` estando ferido cura `+25` pontos de vida na hora; com vida cheia (`100%`), a poção é guardada no inventário para ser usada clicando no slot quando necessário (uso bloqueado com vida cheia ou morto).
-4. **Comportamento do Inimigo Perseguidor:**
+3. **Uso do Inventário, Cura e Economia de Moedas:** O inventário comporta até `20` slots (`I` abre/fecha; `Esc` fecha). Coletar `Pocao_Vida` estando ferido cura `+25` pontos de vida na hora; com vida cheia (`100%`), a poção é guardada no inventário para ser usada clicando no slot quando necessário. Além disso, o jogador pode **trocar `5` Moedas por `+25 HP`** diretamente pelo botão de sobrevivência dentro do Inventário (bloqueado com vida cheia ou sem moedas suficientes).
+4. **Comportamento do Inimigo Perseguidor (`SciFi Beast06 Bull`):**
    - Aguarda `3.5 s` no início da partida (e `2.5 s` de trégua após o respawn do jogador) antes de iniciar perseguição;
    - Detecta e persegue o jogador até `30 m` (`2.5 m/s` andando até `8 m`; `5.0 m/s` correndo acima de `8 m`), desviando de obstáculos do cenário e mantendo formação separada em bando;
    - Ao entrar na distância de ataque (`2.0 m`), inicia preparo de `0.6 s` executando animação (`Attack1`, `Attack2` ou `Attack3`). Se o jogador permanecer dentro de `2.35 m` à frente da criatura ao fim do preparo, sofre `25` pontos de dano (4 golpes para eliminar um jogador com vida cheia), seguido de recarga de `1.8 s`.
-5. **Derrota e Renascimento (Respawn):** Ao atingir `0` de vida, os controles de locomoção são bloqueados, o HUD exibe a mensagem de eliminação e o jogador pode pressionar `R` (ou o botão mobile `RENASCER`) para renascer com vida cheia.
+5. **Armadilhas, Queda da Borda, Pausa e Respawn:**
+   - **Armadilhas de piso (`Dungeon Floor Traps`):** placas mecânicas sinalizadas por placa 3D **`DANGER`** acima da grama, aplicando `20`–`30` de dano com *cooldown* de `1.2 s`;
+   - **Queda da borda do mapa:** ao cair além do limite vertical do terreno, o jogador morre e é teletransportado de volta ao ponto inicial da fase;
+   - **Derrota e Respawn:** ao atingir `0` de vida, os controles são bloqueados e pressionar `R` (ou `RENASCER` no Android) restaura `100%` da vida no ponto inicial da fase;
+   - **Menu de Pausa (`Esc` / botão `II` no Android):** pausa o tempo (`Time.timeScale = 0`) com opções *Continuar*, *Reiniciar Fase*, *Menu Principal* e *Sair do Jogo*.
 6. **Condição de Vitória / Avanço de Fase:** Coletar a quantidade-alvo de relíquias definida em `ObjetivoReliquias.cs` (padrão `5` relíquias) e cruzar o `PortalProximaFase` para avançar da Fase 1 → Fase 2 → Fase 3; ao concluir a Fase 3, exibe a `TelaVitoriaUI` com opções de jogar novamente ou voltar ao Menu Principal.
 
 ---
@@ -144,10 +140,10 @@ Os desafios do projeto completo dividem-se em três pilares principais:
 - Tempestades de areia impiedosas;
 - Cavernas subterrâneas altamente instáveis, com risco iminente de desmoronamento.
 
-### 8.2. Ameaças — Fauna e Rivais
-- Animais peçonhentos do deserto (como serpentes e escorpiões);
-- Armadilhas ancestrais mecânicas espalhadas pelas ruínas;
-- Mercenários humanos à espreita em busca dos mesmos tesouros.
+### 8.2. Ameaças — Guardiões e Armadilhas
+- **Guardiões Cibernéticos (`SciFi Beast06 Bull` — Skins 1, 2 e 3):** bestas mecânicas pesadas que patrulham e perseguem em bando, desviando de estruturas do cenário;
+- **Armadilhas Mecânicas de Piso (`Dungeon Floor Traps`):** placas metálicas com espinhos/grades espalhadas pelas trilhas e sinalizadas por placas **`DANGER`**;
+- **Bordas do Terreno:** quedas fora dos limites do mapa levam à eliminação imediata com retorno ao início da fase.
 
 ### 8.3. Complexidade — Mecânica e Destroços
 - Destroços metálicos emperrados por séculos de acúmulo de areia;
@@ -199,18 +195,37 @@ As listas abaixo documentam o que já está implementado na base técnica atual 
 | `Espaço` | Pular | `ControleJogador.cs` |
 | `E` | Coletar relíquias e consumíveis no alcance | `ItemColetavel.cs` |
 | `I` | Abrir / fechar painel do inventário | `InventarioUI.cs` |
-| `Esc` | Fechar painel do inventário (quando aberto) | `InventarioUI.cs` |
-| `R` | Renascer com vida cheia quando eliminado | `VidaPersonagem.cs` |
-| Clique no slot do inventário | Visualizar detalhes / usar consumível (`Pocao_Vida`) | `InventarioUI.cs` / `SlotUI.cs` |
+| `Esc` | Fechar inventário (se aberto) ou abrir/fechar Menu de Pausa | `InventarioUI.cs` / `MenuPausaUI.cs` |
+| `R` | Renascer no ponto inicial com vida cheia quando eliminado | `VidaPersonagem.cs` |
+| Clique no slot / botão no inventário | Usar `Pocao_Vida` ou trocar `5` moedas por `+25 HP` | `InventarioUI.cs` / `SlotUI.cs` |
 
 ### 11.2. Android (Tela de Toque — `Prefab_ControlesMobile`)
 
 | Entrada Touch | Ação | Script Responsável |
 | :--- | :--- | :--- |
-| **Joystick Virtual** (canto inferior esquerdo) | Mover personagem | `JoystickVirtualUI.cs` / `InputMobileBridge.cs` |
+| **Joystick Virtual Redondo** (canto inferior esquerdo) | Mover personagem | `JoystickVirtualUI.cs` / `InputMobileBridge.cs` |
 | **Arraste na metade direita da tela** | Rotacionar câmera orbital | `AreaToqueCameraMobile.cs` |
-| Botão **PULAR** | Pular | `ControladorControlesMobile.cs` |
-| Botão **CORRER** | Alternar corrida | `ControladorControlesMobile.cs` |
-| Botão **PEGAR** *(contextual)* | Coletar relíquias / poções no alcance | `ControladorControlesMobile.cs` / `ItemColetavel.cs` |
-| Botão **INVENTÁRIO** | Abrir / fechar inventário (e tocar no slot para usar poção) | `ControladorControlesMobile.cs` / `InventarioUI.cs` |
-| Botão **RENASCER** *(exibido ao morrer)* | Renascer com vida cheia | `ControladorControlesMobile.cs` / `VidaPersonagem.cs` |
+| Botão **PULAR** *(circular)* | Pular | `ControladorControlesMobile.cs` |
+| Botão **CORRER** *(circular)* | Alternar corrida | `ControladorControlesMobile.cs` |
+| Botão **COLETAR** *(contextual)* | Coletar relíquias / poções no alcance | `ControladorControlesMobile.cs` / `ItemColetavel.cs` |
+| Botão **MOCHILA** | Abrir / fechar inventário (usar poção ou trocar moedas por cura) | `ControladorControlesMobile.cs` / `InventarioUI.cs` |
+| Botão **II** *(topo central)* | Abrir Menu de Pausa | `MenuPausaUI.cs` |
+| Botão **RENASCER** *(exibido ao morrer)* | Renascer no início da fase com vida cheia | `ControladorControlesMobile.cs` / `VidaPersonagem.cs` |
+
+---
+
+## 12. Inventário de Assets Utilizados no Protótipo
+
+O projeto utiliza **36 prefabs/assets distintos** instanciados nas cenas jogáveis (superando o mínimo de 20 tipos diferentes exigidos na P1), organizados nos seguintes pacotes e categorias:
+
+| Categoria | Pacote / Origem em `Assets/` | Uso Efetivo nas Cenas |
+| :--- | :--- | :--- |
+| **Personagem Jogável (Mixamo)** | `Character_mixamo/` (`Ch18_nonPBR`) | Protagonista jogável em 3ª pessoa com rig Humanoid e 4+ animações (`Idle`, `Walk` 4 direções, `Run`, `Jump`). |
+| **Inimigos (3 Skins)** | `SciFi Beast06 Bull/` (`Skin1`, `Skin2`, `Skin3`) | Criaturas guardiãs com 29 clipes de animação, rig Generic e IA de perseguição/cerco/desvio. |
+| **Terreno, Montanhas e Vegetação** | `Mountain Terrain rocks and tree/` + `_TerrainAutoUpgrade/` | Terrenos desérticos (`Terreno` e `TerrenoPlano`), rochas (`rock_set_01..04`), árvores e vegetação seca. |
+| **Estradas** | `EasyRoads3D/` | Traçado de estrada atravessando o deserto na Fase 1. |
+| **Estruturas e Destroços** | `Damaged Models pack1/` + `OlegWER/` | Posto de gasolina abandonado (`gasstation_dmg`), quiosque (`kiosk_dmg`), loja (`vlnshop_dmg`), trólebus (`trolleybus_dmg`), postes (`lamppost`), placas (`sign_dmg`) e objetos urbanos deteriorados. |
+| **Mobiliário e Props Viários** | `Road props for games/` + `Assets_FenceChained/` | Barreiras (`BarrierFence*`), bancos (`Benche`), cones (`TrafficCone`) e cercas de arame farpado (`chainlink_group-1`, `chainlink_barbwire-*`). |
+| **Armadilhas** | `Dungeon Floor Traps/` | Placas mecânicas (`Dungeon_Floor_Trap_Grid`, `Round`, `Star`) com sinalização 3D `DANGER`. |
+| **Coletáveis, Portais e UI** | `_Project/Prefabs/` + `TextMesh Pro/` | `Coletavel_Moeda`, `Coletavel_Reliquia`, `Coletavel_Pocao`, `Prefab_PortalProximaFase` (com feixe luminoso), `Prefab_HUD_Sistema`, `Prefab_ControlesMobile`, `Prefab_TelaVitoria` e `MenuPausaUI`. |
+| **Áudio — Trilha, Passos e SFX** | `Desert Music Pack/` + `The_Sound_Guild_FREE_PACK_Footsteps_Volume_02/` + `_Project/Audio/SFX/` | Músicas de fundo em loop por fase, 8 variações de passos na areia + aterrissagem e 6 efeitos sonoros contextuais (coleta, dano, cura, morte, ataque e portal). |
