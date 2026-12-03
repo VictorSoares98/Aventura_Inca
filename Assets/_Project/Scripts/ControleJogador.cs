@@ -316,4 +316,14 @@ public class ControleJogador : MonoBehaviour
             ForceMode.Impulse
         );
     }
+
+    /// <summary>
+    /// Zera velocidades acumuladas ao teleportar ou renascer no início da fase.
+    /// </summary>
+    public void ResetarVelocidades()
+    {
+        velocidadeAtual = 0f;
+        velocidadeY = 0f;
+        estaCorrendo = false;
+    }
 }
