@@ -2034,6 +2034,8 @@ MonoBehaviour:
   vidaAtual: 100
   barraVida: {fileID: 1529088994}
   textoVida: {fileID: 0}
+  profundidadeQuedaMortal: 18
+  teleportarParaInicioAoRenascer: 1
   somDano: {fileID: 8300000, guid: e0f5045a449d4fd99771f90121a01703, type: 3}
   somCura: {fileID: 8300000, guid: 13885b10cb644af6b54bfd60ecf90f3b, type: 3}
   somMorte: {fileID: 8300000, guid: 83592cda41b5405b8fba8a282c3c3e31, type: 3}
@@ -8565,6 +8567,8 @@ MonoBehaviour:
   componentesBloqueados:
   - {fileID: 410827840}
   pausarJogo: 0
+  custoMoedasCura: 5
+  curaPorTroca: 25
 --- !u!114 &1992759255
 MonoBehaviour:
   m_ObjectHideFlags: 0
