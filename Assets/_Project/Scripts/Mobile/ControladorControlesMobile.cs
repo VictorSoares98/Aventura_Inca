@@ -30,6 +30,10 @@ public class ControladorControlesMobile : MonoBehaviour
     private bool jogadorMorto;
     private bool inventarioAberto;
     private bool vitoriaExibida;
+    private static Sprite spriteCirculoPreenchido;
+    private static Sprite spriteAnelBorda;
+    private static Sprite spriteRetanguloArredondado;
+    private static Sprite spriteMolduraArredondada;
 #if UNITY_EDITOR
     private bool ultimoSimularNoEditor;
     private bool ultimoModoMobileAtivo;
@@ -38,6 +42,7 @@ public class ControladorControlesMobile : MonoBehaviour
     private void Awake()
     {
         GarantirCanvasRaiz();
+        AplicarVisualArredondadoEBordas();
 
 #if UNITY_EDITOR
         SincronizarSimulacaoEditor(simularNoEditor, atualizarCursor: false);
@@ -251,5 +256,192 @@ public class ControladorControlesMobile : MonoBehaviour
             canvas.overrideSorting = true;
             canvas.sortingOrder = 40;
         }
+    }
+
+    private void AplicarVisualArredondadoEBordas()
+    {
+        GarantirSpritesProcedurais();
+        Color corBordaClara = new Color(1f, 0.95f, 0.82f, 0.82f);
+
+        // Analógico (base e alavanca) perfeitamente redondos com anel de borda nítido
+        JoystickVirtualUI joystick = GetComponentInChildren<JoystickVirtualUI>(true);
+        if (joystick != null)
+        {
+            Image imgBase = joystick.GetComponent<Image>();
+            if (imgBase != null)
+            {
+                imgBase.sprite = spriteCirculoPreenchido;
+                imgBase.type = Image.Type.Simple;
+                imgBase.preserveAspect = true;
+                AdicionarBordaOverlay(joystick.transform, spriteAnelBorda, Image.Type.Simple, corBordaClara);
+            }
+
+            Transform alavancaTr = joystick.transform.Find("Joystick_Alavanca");
+            if (alavancaTr != null && alavancaTr.TryGetComponent(out Image imgAlavanca))
+            {
+                imgAlavanca.sprite = spriteCirculoPreenchido;
+                imgAlavanca.type = Image.Type.Simple;
+                imgAlavanca.preserveAspect = true;
+                AdicionarBordaOverlay(alavancaTr, spriteAnelBorda, Image.Type.Simple, new Color(1f, 1f, 1f, 0.9f));
+            }
+        }
+
+        // Todos os botões touch ganham formato arredondado e borda visível
+        Button[] botoes = GetComponentsInChildren<Button>(true);
+        for (int i = 0; i < botoes.Length; i++)
+        {
+            Button btn = botoes[i];
+            if (btn == null)
+                continue;
+
+            Image img = btn.GetComponent<Image>();
+            RectTransform rt = btn.GetComponent<RectTransform>();
+            if (img == null || rt == null)
+                continue;
+
+            bool ehQuadrado = Mathf.Abs(rt.sizeDelta.x - rt.sizeDelta.y) < 10f;
+            if (ehQuadrado)
+            {
+                img.sprite = spriteCirculoPreenchido;
+                img.type = Image.Type.Simple;
+                img.preserveAspect = true;
+                AdicionarBordaOverlay(btn.transform, spriteAnelBorda, Image.Type.Simple, corBordaClara);
+            }
+            else
+            {
+                img.sprite = spriteRetanguloArredondado;
+                img.type = Image.Type.Sliced;
+                AdicionarBordaOverlay(btn.transform, spriteMolduraArredondada, Image.Type.Sliced, corBordaClara);
+            }
+        }
+    }
+
+    private static void AdicionarBordaOverlay(Transform pai, Sprite spriteBorda, Image.Type tipo, Color cor)
+    {
+        if (pai == null || spriteBorda == null || pai.Find("Borda_Visual") != null)
+            return;
+
+        GameObject bordaObj = new GameObject("Borda_Visual", typeof(RectTransform), typeof(Image));
+        bordaObj.layer = 5;
+        bordaObj.transform.SetParent(pai, false);
+        bordaObj.transform.SetAsFirstSibling();
+
+        RectTransform rt = bordaObj.GetComponent<RectTransform>();
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+
+        Image img = bordaObj.GetComponent<Image>();
+        img.sprite = spriteBorda;
+        img.type = tipo;
+        img.preserveAspect = (tipo == Image.Type.Simple);
+        img.color = cor;
+        img.raycastTarget = false;
+    }
+
+    private static void GarantirSpritesProcedurais()
+    {
+        if (spriteCirculoPreenchido == null)
+            spriteCirculoPreenchido = CriarSpriteCirculo(128, somenteAnel: false, espessuraBorda: 0f);
+
+        if (spriteAnelBorda == null)
+            spriteAnelBorda = CriarSpriteCirculo(128, somenteAnel: true, espessuraBorda: 4.5f);
+
+        if (spriteRetanguloArredondado == null)
+            spriteRetanguloArredondado = CriarSpriteRetangulo(128, 24f, somenteBorda: false, espessuraBorda: 0f);
+
+        if (spriteMolduraArredondada == null)
+            spriteMolduraArredondada = CriarSpriteRetangulo(128, 24f, somenteBorda: true, espessuraBorda: 4.5f);
+    }
+
+    private static Sprite CriarSpriteCirculo(int tamanho, bool somenteAnel, float espessuraBorda)
+    {
+        Texture2D tex = new Texture2D(tamanho, tamanho, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        float centro = (tamanho - 1) * 0.5f;
+        float raioExterno = centro - 1f;
+        float raioInterno = raioExterno - espessuraBorda;
+        Color[] pixels = new Color[tamanho * tamanho];
+
+        for (int y = 0; y < tamanho; y++)
+        {
+            for (int x = 0; x < tamanho; x++)
+            {
+                float dx = x - centro;
+                float dy = y - centro;
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+
+                float alphaExt = Mathf.Clamp01(raioExterno - dist + 0.75f);
+                if (alphaExt <= 0f)
+                {
+                    pixels[y * tamanho + x] = Color.clear;
+                    continue;
+                }
+
+                float alpha = somenteAnel
+                    ? alphaExt * Mathf.Clamp01(dist - raioInterno + 0.75f)
+                    : alphaExt;
+
+                pixels[y * tamanho + x] = new Color(1f, 1f, 1f, alpha);
+            }
+        }
+
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, tamanho, tamanho), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    private static Sprite CriarSpriteRetangulo(int tamanho, float raioCanto, bool somenteBorda, float espessuraBorda)
+    {
+        Texture2D tex = new Texture2D(tamanho, tamanho, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        float metade = (tamanho - 1) * 0.5f;
+        float limite = metade - raioCanto - 1f;
+        Color[] pixels = new Color[tamanho * tamanho];
+
+        for (int y = 0; y < tamanho; y++)
+        {
+            for (int x = 0; x < tamanho; x++)
+            {
+                float px = Mathf.Abs(x - metade) - limite;
+                float py = Mathf.Abs(y - metade) - limite;
+                float dist = Mathf.Sqrt(Mathf.Max(px, 0f) * Mathf.Max(px, 0f) + Mathf.Max(py, 0f) * Mathf.Max(py, 0f))
+                           + Mathf.Min(Mathf.Max(px, py), 0f) - raioCanto;
+
+                float alphaExt = Mathf.Clamp01(-dist + 0.75f);
+                if (alphaExt <= 0f)
+                {
+                    pixels[y * tamanho + x] = Color.clear;
+                    continue;
+                }
+
+                float alpha = somenteBorda
+                    ? alphaExt * Mathf.Clamp01(dist + espessuraBorda + 0.75f)
+                    : alphaExt;
+
+                pixels[y * tamanho + x] = new Color(1f, 1f, 1f, alpha);
+            }
+        }
+
+        tex.SetPixels(pixels);
+        tex.Apply();
+        float b = raioCanto + Mathf.Max(espessuraBorda, 4.5f) + 2f;
+        return Sprite.Create(
+            tex,
+            new Rect(0, 0, tamanho, tamanho),
+            new Vector2(0.5f, 0.5f),
+            100f,
+            0u,
+            SpriteMeshType.FullRect,
+            new Vector4(b, b, b, b));
     }
 }

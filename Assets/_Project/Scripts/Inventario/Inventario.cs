@@ -127,6 +127,29 @@ public class Inventario : MonoBehaviour
         return true;
     }
 
+    /// <summary>Removes the given amount across all stacks matching the item type.</summary>
+    public bool RemoverPorTipo(TipoItem tipo, int quantidade)
+    {
+        if (quantidade <= 0 || ContarPorTipo(tipo) < quantidade)
+            return false;
+
+        int restante = quantidade;
+
+        for (int i = slots.Count - 1; i >= 0 && restante > 0; i--)
+        {
+            if (slots[i].Item == null || slots[i].Item.Tipo != tipo)
+                continue;
+
+            restante -= slots[i].Remover(restante);
+
+            if (slots[i].EstaVazio)
+                slots.RemoveAt(i);
+        }
+
+        AoMudar?.Invoke();
+        return true;
+    }
+
     /// <summary>Uses the item at the given slot index, consuming one unit on success.</summary>
     public bool Usar(int indice)
     {
