@@ -27,6 +27,7 @@ public class InventarioUI : MonoBehaviour
     private bool inscritoInventario;
 
     public static event System.Action<bool> AoAlterarVisibilidade;
+    public static int UltimoFrameEscConsumido { get; private set; } = -1;
 
     public bool EstaAberto => painel != null && painel.activeSelf;
 
@@ -118,6 +119,7 @@ public class InventarioUI : MonoBehaviour
         }
         else if (EstaAberto && Input.GetKeyDown(KeyCode.Escape))
         {
+            UltimoFrameEscConsumido = Time.frameCount;
             Fechar();
         }
     }
